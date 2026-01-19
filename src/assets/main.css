@@ -1,0 +1,126 @@
+/* src/assets/main.css */
+
+/* 1. 全局盒模型修复 (非常重要，防止padding撑大宽度) */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+:root {
+    --border: #444;
+    --primary: #3794ff;
+    --bg-dark: #1e1e1e;
+    --panel-bg: #252526;
+    --text-main: #e0e0e0;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    user-select: none;
+    overflow: hidden; /* 防止出现双滚动条 */
+}
+
+#app {
+    width: 100vw;
+    height: 100vh;
+}
+
+/* 布局容器 */
+.app-container {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* 左侧边栏：固定宽度，禁止收缩 */
+.sidebar-panel {
+    width: 280px;
+    height: 100%;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0; /* 关键：禁止被挤压 */
+    z-index: 20;    /* 确保层级 */
+}
+
+/* 右侧属性面板：固定宽度，禁止收缩 */
+.props-panel {
+    width: 260px;
+    height: 100%;
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0; /* 关键：禁止被挤压 */
+    z-index: 20;
+}
+
+/* 中间工作区：占据剩余空间 */
+.workspace {
+    flex: 1;        /* 自动填充剩余宽度 */
+    min-width: 0;   /* 关键：防止Flex子项溢出导致布局错乱 */
+    height: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 画布包裹层 */
+.canvas-wrapper {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background-image: radial-gradient(#333 1px, transparent 1px);
+    background-size: 20px 20px;
+    background-color: #121212;
+    overflow: hidden;
+}
+
+/* 确保 Fabric 的 Canvas 容器也能撑满 */
+.canvas-container {
+    background-color: #fff; /* 画布背景色 */
+}
+
+/* ------ 以下保持原有的 UI 样式不变 ------ */
+
+.logo-area { padding: 16px; font-weight: 700; font-size: 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+.text-tool-box, .library-container { padding: 12px; }
+.panel-head { font-weight: 600; margin-bottom: 10px; font-size: 14px; }
+.tool-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.panel-header { padding: 14px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.panel-content { padding: 16px; overflow-y: auto; }
+
+.assets-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.asset-item { aspect-ratio: 1; background: #333; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; fill: #ccc; }
+.asset-item:hover { background: #444; fill: white; }
+.asset-item svg { width: 60%; height: 60%; }
+
+.std-input { background: #333; border: 1px solid #555; color: white; padding: 6px; border-radius: 4px; flex: 1; }
+.icon-btn { background: #333; border: 1px solid #555; color: #ccc; width: 32px; height: 32px; border-radius: 4px; cursor: pointer; }
+.icon-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+.btn-main { background: var(--primary); color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+
+.float-toolbar { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(45, 45, 45, 0.9); backdrop-filter: blur(10px); padding: 8px 16px; border-radius: 50px; display: flex; gap: 8px; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.3); z-index: 100; border: 1px solid rgba(255,255,255,0.1); }
+.float-toolbar button { width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: #e0e0e0; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+.float-toolbar button:hover { background: rgba(255,255,255,0.1); transform: translateY(-2px); }
+.float-toolbar button.danger:hover { color: #ff4d4d; background: rgba(255,77,77,0.1); }
+.float-toolbar .sep { width: 1px; height: 16px; background: #555; margin: 0 4px; }
+
+.palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+.palette-item { width: 32px; height: 32px; border-radius: 50%; position: relative; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); border: 2px solid rgba(255,255,255,0.1); transition: transform 0.2s; }
+.palette-item:hover { transform: scale(1.1); border-color: #fff; }
+.palette-item input { position: absolute; opacity: 0; width: 100%; height: 100%; top: 0; left: 0; cursor: pointer; }
+
+.prop-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.input-group { flex: 1; display: flex; align-items: center; gap: 8px; }
+.input-group input { width: 100%; background: #333; border: 1px solid #444; color: #fff; padding: 4px 8px; border-radius: 4px; }
+.prop-section { margin-top: 15px; border-top: 1px solid #333; padding-top: 15px; }
+.prop-section label { display: block; margin-bottom: 8px; color: #909090; font-size: 12px; }
+
+.grid-toggle { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.6); color: #ccc; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; z-index: 10; }
