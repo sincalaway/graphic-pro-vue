@@ -41,7 +41,7 @@
 
 1.  **克隆项目**
     ```bash
-    git clone [https://github.com/sincalaway/graphic-pro-vue.git](https://github.com/sincalaway/graphic-pro-vue.git)
+    git clone https://github.com/sincalaway/graphic-pro-vue.git
     cd graphic-pro-vue
     ```
 
