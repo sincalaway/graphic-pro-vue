@@ -1,7 +1,7 @@
 import { fabric } from 'fabric';
 import { HistoryManager } from './HistoryManager';
 
-// 1. 注册自定义滤镜 (增强健壮性，保持之前修复的 WebGL 支持)
+// 1. 注册自定义滤镜 (保持 WebGL 支持与健壮性)
 fabric.Image.filters.ReplaceColor = fabric.util.createClass(fabric.Image.filters.BaseFilter, {
   type: 'ReplaceColor',
   
@@ -108,28 +108,23 @@ class CanvasManager {
     this.canvas.on('object:removed', save);
   }
 
-  // --- ★★★ 核心修复：图片颜色滤镜管理 ★★★ ---
-  // 这个方法处理滤镜的叠加，而不是覆盖
+  // --- 图片颜色滤镜管理 ---
   applyImageColorFilter(obj, srcRgb, targetHex, tolerance) {
       if (!obj || obj.type !== 'image') return;
 
       const targetRgb = new fabric.Color(targetHex).getSource(); // [r,g,b,a]
       
-      // 1. 初始化 filters 数组
       obj.filters = obj.filters || [];
       
-      // 2. 查找是否已经存在针对该“源颜色”的替换滤镜
-      // 我们对比滤镜中记录的 sourceColor 和当前点击的 srcRgb
+      // 查找是否已存在针对该颜色的滤镜
       const existingFilterIndex = obj.filters.findIndex(f => {
           if (f.type !== 'ReplaceColor') return false;
           const fs = f.sourceColor;
-          // 允许微小误差来判定是否是同一个源颜色
           return Math.abs(fs[0] - srcRgb[0]) < 10 &&
                  Math.abs(fs[1] - srcRgb[1]) < 10 &&
                  Math.abs(fs[2] - srcRgb[2]) < 10;
       });
 
-      // 3. 创建新滤镜实例
       const newFilter = new fabric.Image.filters.ReplaceColor({
           threshold: tolerance,
           sourceColor: [srcRgb[0], srcRgb[1], srcRgb[2], 255],
@@ -137,82 +132,158 @@ class CanvasManager {
       });
 
       if (existingFilterIndex > -1) {
-          // 如果已存在针对该颜色的滤镜，更新它 (比如先把绿色换红，后来觉得红色不好看想换蓝)
           obj.filters[existingFilterIndex] = newFilter;
       } else {
-          // 如果不存在，追加到数组末尾 (实现多色同时替换)
           obj.filters.push(newFilter);
       }
 
-      // 4. 应用滤镜
       obj.applyFilters();
       this.canvas.requestRenderAll();
       this.history.save();
   }
 
-  // --- 智能吸附 (保持 HTML 逻辑) ---
+  // --- 智能吸附 (核心升级：支持多线同时显示与精准中心线) ---
   initAligningGuidelines() {
     this.canvas.on('object:moving', (e) => {
         if (!this.snapEnabled) return;
         const target = e.target;
         this.clearGuides();
+        
+        // 1. 准备数据
         const canvasCenter = { x: this.canvas.width / 2, y: this.canvas.height / 2 };
         const targetBounds = target.getBoundingRect(true, true);
         const targetPoints = {
-            left: targetBounds.left, right: targetBounds.left + targetBounds.width,
-            top: targetBounds.top, bottom: targetBounds.top + targetBounds.height,
-            centerX: targetBounds.left + targetBounds.width / 2, centerY: targetBounds.top + targetBounds.height / 2
+            left: targetBounds.left, 
+            right: targetBounds.left + targetBounds.width,
+            top: targetBounds.top, 
+            bottom: targetBounds.top + targetBounds.height,
+            centerX: targetBounds.left + targetBounds.width / 2, 
+            centerY: targetBounds.top + targetBounds.height / 2
         };
-        let snapOffsetX = 0, snapOffsetY = 0;
-        let snappedXType = null, snappedYType = null;
-        
-        // X轴
-        if (Math.abs(targetPoints.centerX - canvasCenter.x) < this.SNAP_THRESHOLD) {
-            snapOffsetX = canvasCenter.x - targetPoints.centerX; snappedXType = 'canvas-center';
-        } else {
-            const objects = this.canvas.getObjects().filter(obj => obj !== target && !obj.isGrid && !obj.excludeFromExport && !obj.isGuide && obj.visible);
-            for (const obj of objects) {
-                const objBounds = obj.getBoundingRect(true, true);
-                const objPoints = { left: objBounds.left, right: objBounds.left + objBounds.width, centerX: objBounds.left + objBounds.width / 2 };
-                if (Math.abs(targetPoints.centerX - objPoints.centerX) < this.SNAP_THRESHOLD) { snapOffsetX = objPoints.centerX - targetPoints.centerX; snappedXType = 'object-center'; break; }
-                if (Math.abs(targetPoints.left - objPoints.left) < this.SNAP_THRESHOLD) { snapOffsetX = objPoints.left - targetPoints.left; snappedXType = 'object-edge'; break; }
-                if (Math.abs(targetPoints.right - objPoints.right) < this.SNAP_THRESHOLD) { snapOffsetX = objPoints.right - targetPoints.right; snappedXType = 'object-edge'; break; }
-                if (Math.abs(targetPoints.left - objPoints.right) < this.SNAP_THRESHOLD) { snapOffsetX = objPoints.right - targetPoints.left; snappedXType = 'object-edge'; break; }
-                if (Math.abs(targetPoints.right - objPoints.left) < this.SNAP_THRESHOLD) { snapOffsetX = objPoints.left - targetPoints.right; snappedXType = 'object-edge'; break; }
-            }
-        }
-        
-        // Y轴
-        if (Math.abs(targetPoints.centerY - canvasCenter.y) < this.SNAP_THRESHOLD) {
-            snapOffsetY = canvasCenter.y - targetPoints.centerY; snappedYType = 'canvas-center';
-        } else {
-            const objects = this.canvas.getObjects().filter(obj => obj !== target && !obj.isGrid && !obj.excludeFromExport && !obj.isGuide && obj.visible);
-            for (const obj of objects) {
-                const objBounds = obj.getBoundingRect(true, true);
-                const objPoints = { top: objBounds.top, bottom: objBounds.top + objBounds.height, centerY: objBounds.top + objBounds.height / 2 };
-                if (Math.abs(targetPoints.centerY - objPoints.centerY) < this.SNAP_THRESHOLD) { snapOffsetY = objPoints.centerY - targetPoints.centerY; snappedYType = 'object-center'; break; }
-                if (Math.abs(targetPoints.top - objPoints.top) < this.SNAP_THRESHOLD) { snapOffsetY = objPoints.top - targetPoints.top; snappedYType = 'object-edge'; break; }
-                if (Math.abs(targetPoints.bottom - objPoints.bottom) < this.SNAP_THRESHOLD) { snapOffsetY = objPoints.bottom - targetPoints.bottom; snappedYType = 'object-edge'; break; }
-                if (Math.abs(targetPoints.top - objPoints.bottom) < this.SNAP_THRESHOLD) { snapOffsetY = objPoints.bottom - targetPoints.top; snappedYType = 'object-edge'; break; }
-                if (Math.abs(targetPoints.bottom - objPoints.top) < this.SNAP_THRESHOLD) { snapOffsetY = objPoints.top - targetPoints.bottom; snappedYType = 'object-edge'; break; }
-            }
-        }
-        
-        if (snappedXType || snappedYType) {
-            target.set({ left: target.left + snapOffsetX, top: target.top + snapOffsetY });
-            target.setCoords(); 
-        }
-        
-        if (this.guidesVisible && (snappedXType || snappedYType)) {
-            const finalBounds = target.getBoundingRect(true, true);
-            const finalPoints = { left: finalBounds.left, right: finalBounds.left + finalBounds.width, top: finalBounds.top, bottom: finalBounds.top + finalBounds.height, centerX: finalBounds.left + finalBounds.width / 2, centerY: finalBounds.top + finalBounds.height / 2 };
-            if (snappedXType === 'canvas-center') this.createGuide(finalPoints.centerX, 0, true, { dashed: false, color: this.CANVAS_GUIDE_COLOR });
-            else if (snappedXType === 'object-center') this.createGuide(finalPoints.centerX, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
-            else if (snappedXType === 'object-edge' && Math.abs(snapOffsetX) > 0) { this.createGuide(finalPoints.left, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR }); this.createGuide(finalPoints.right, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR }); }
 
-            if (snappedYType === 'canvas-center') this.createGuide(0, finalPoints.centerY, false, { dashed: false, color: this.CANVAS_GUIDE_COLOR });
-            else if (snappedYType === 'object-center') this.createGuide(0, finalPoints.centerY, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
-            else if (snappedYType === 'object-edge' && Math.abs(snapOffsetY) > 0) { this.createGuide(0, finalPoints.top, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR }); this.createGuide(0, finalPoints.bottom, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR }); }
+        // 2. 物理吸附计算 (决定物体最终去哪里)
+        let snapOffsetX = 0, snapOffsetY = 0;
+        const objects = this.canvas.getObjects().filter(obj => obj !== target && !obj.isGrid && !obj.excludeFromExport && !obj.isGuide && obj.visible);
+
+        // --- X轴吸附 ---
+        if (Math.abs(targetPoints.centerX - canvasCenter.x) < this.SNAP_THRESHOLD) {
+            snapOffsetX = canvasCenter.x - targetPoints.centerX;
+        } else {
+            let minDist = this.SNAP_THRESHOLD;
+            for (const obj of objects) {
+                const o = obj.getBoundingRect(true, true);
+                const objCenter = o.left + o.width / 2;
+                
+                // 检查各种对齐情况
+                const dists = [
+                    objCenter - targetPoints.centerX, // 中对中
+                    o.left - targetPoints.left,       // 左对左
+                    o.right - targetPoints.right,     // 右对右
+                    o.right - targetPoints.left,      // 左对右
+                    o.left - targetPoints.right       // 右对左
+                ];
+                
+                for(let d of dists) {
+                    if(Math.abs(d) < minDist) {
+                        minDist = Math.abs(d);
+                        snapOffsetX = d;
+                    }
+                }
+            }
+        }
+
+        // --- Y轴吸附 ---
+        if (Math.abs(targetPoints.centerY - canvasCenter.y) < this.SNAP_THRESHOLD) {
+            snapOffsetY = canvasCenter.y - targetPoints.centerY;
+        } else {
+            let minDist = this.SNAP_THRESHOLD;
+            for (const obj of objects) {
+                const o = obj.getBoundingRect(true, true);
+                const objCenter = o.top + o.height / 2;
+                
+                const dists = [
+                    objCenter - targetPoints.centerY, // 中对中
+                    o.top - targetPoints.top,         // 顶对顶
+                    o.bottom - targetPoints.bottom,   // 底对底
+                    o.bottom - targetPoints.top,      // 顶对底
+                    o.top - targetPoints.bottom       // 底对顶
+                ];
+
+                for(let d of dists) {
+                    if(Math.abs(d) < minDist) {
+                        minDist = Math.abs(d);
+                        snapOffsetY = d;
+                    }
+                }
+            }
+        }
+
+        // 3. 执行吸附
+        if (snapOffsetX !== 0 || snapOffsetY !== 0) {
+            target.set({ left: target.left + snapOffsetX, top: target.top + snapOffsetY });
+            target.setCoords();
+        }
+
+        // 4. 绘制辅助线 (包含增强的“三线”逻辑)
+        if (this.guidesVisible) {
+            const finalBounds = target.getBoundingRect(true, true);
+            const final = {
+                left: finalBounds.left, 
+                right: finalBounds.left + finalBounds.width,
+                top: finalBounds.top, 
+                bottom: finalBounds.top + finalBounds.height,
+                centerX: finalBounds.left + finalBounds.width / 2, 
+                centerY: finalBounds.top + finalBounds.height / 2
+            };
+            
+            const drawThreshold = 0.5; // 允许微小误差
+
+            // --- 画布中心 (实线) ---
+            if (Math.abs(final.centerX - canvasCenter.x) < drawThreshold) 
+                this.createGuide(canvasCenter.x, 0, true, { dashed: false, color: this.CANVAS_GUIDE_COLOR });
+            if (Math.abs(final.centerY - canvasCenter.y) < drawThreshold) 
+                this.createGuide(0, canvasCenter.y, false, { dashed: false, color: this.CANVAS_GUIDE_COLOR });
+
+            // --- 对象对齐 (增强版) ---
+            for (const obj of objects) {
+                const ob = obj.getBoundingRect(true, true);
+                const o = { 
+                    left: ob.left, 
+                    right: ob.left + ob.width, 
+                    centerX: ob.left + ob.width / 2, 
+                    top: ob.top, 
+                    bottom: ob.top + ob.height, 
+                    centerY: ob.top + ob.height / 2 
+                };
+
+                // [X轴逻辑]
+                // 1. 边缘对齐检测
+                if (Math.abs(final.left - o.left) < drawThreshold)       this.createGuide(o.left, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                if (Math.abs(final.left - o.right) < drawThreshold)      this.createGuide(o.right, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                if (Math.abs(final.right - o.left) < drawThreshold)      this.createGuide(o.left, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                if (Math.abs(final.right - o.right) < drawThreshold)     this.createGuide(o.right, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                
+                // 2. ★★★ 中心对齐增强：一旦中心对齐，强制显示该物体的左、中、右三条线 ★★★
+                if (Math.abs(final.centerX - o.centerX) < drawThreshold) {
+                    this.createGuide(o.centerX, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR }); // 中线
+                    this.createGuide(o.left, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });    // 参照物左边线
+                    this.createGuide(o.right, 0, true, { dashed: true, color: this.OBJECT_GUIDE_COLOR });   // 参照物右边线
+                }
+
+                // [Y轴逻辑]
+                // 1. 边缘对齐检测
+                if (Math.abs(final.top - o.top) < drawThreshold)         this.createGuide(0, o.top, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                if (Math.abs(final.top - o.bottom) < drawThreshold)      this.createGuide(0, o.bottom, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                if (Math.abs(final.bottom - o.top) < drawThreshold)      this.createGuide(0, o.top, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+                if (Math.abs(final.bottom - o.bottom) < drawThreshold)   this.createGuide(0, o.bottom, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });
+
+                // 2. ★★★ 中心对齐增强：一旦中心对齐，强制显示该物体的顶、中、底三条线 ★★★
+                if (Math.abs(final.centerY - o.centerY) < drawThreshold) {
+                    this.createGuide(0, o.centerY, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR }); // 中线
+                    this.createGuide(0, o.top, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });     // 参照物顶线
+                    this.createGuide(0, o.bottom, false, { dashed: true, color: this.OBJECT_GUIDE_COLOR });  // 参照物底线
+                }
+            }
         }
     });
 
