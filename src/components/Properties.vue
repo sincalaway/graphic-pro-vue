@@ -223,7 +223,50 @@ const traverseObjects = (obj, callback) => {
 const toHex = (c) => {
     if(!c || c === 'none' || c === 'transparent') return null;
     if(typeof c === 'string' && c.replace(/\s/g, '').endsWith(',0)')) return null;
-    return new fabric.Color(c).toHex();
+    try {
+        return new fabric.Color(c).toHex();
+    } catch (e) {
+        return null;
+    }
+};
+
+/** 合并相近 Hex 颜色，返回去重后的主色列表（最多 maxCount 个） */
+const mergeSimilarHexColors = (hexList, maxCount = 12) => {
+    if (!hexList || hexList.length === 0) return [];
+    const MERGE_DIST = 18; // 约 7% 的 RGB 距离，矢量图更严格一点
+    const result = [];
+    const seen = new Set();
+
+    for (const hex of hexList) {
+        const key = hex.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        let rgb;
+        try {
+            rgb = new fabric.Color(hex).getSource();
+        } catch (e) {
+            continue;
+        }
+        if (!rgb) continue;
+
+        let merged = false;
+        for (const existing of result) {
+            const er = existing.rgb;
+            const dr = rgb[0] - er[0];
+            const dg = rgb[1] - er[1];
+            const db = rgb[2] - er[2];
+            if (Math.sqrt(dr * dr + dg * dg + db * db) < MERGE_DIST) {
+                merged = true;
+                break;
+            }
+        }
+        if (!merged) {
+            result.push({ hex: '#' + new fabric.Color(hex).toHex(), rgb });
+            if (result.length >= maxCount) break;
+        }
+    }
+    return result.map((item) => item.hex);
 };
 
 const sync = () => {
@@ -277,14 +320,15 @@ const sync = () => {
         }
 
         if (obj.type !== 'image') {
-            const uniqueColors = new Set();
+            // 收集所有 fill/stroke，再按相似度合并，避免 SVG 里大量近似色刷屏
+            const rawHexes = [];
             traverseObjects(obj, (child) => {
                 const fill = toHex(child.fill);
                 const stroke = toHex(child.stroke);
-                if(fill) uniqueColors.add('#' + fill);
-                if(stroke && child.strokeWidth > 0) uniqueColors.add('#' + stroke);
+                if (fill) rawHexes.push('#' + fill);
+                if (stroke && child.strokeWidth > 0) rawHexes.push('#' + stroke);
             });
-            vectorColors.value = Array.from(uniqueColors);
+            vectorColors.value = mergeSimilarHexColors(rawHexes, 12);
         }
 
         if(obj.type === 'image') {
@@ -421,6 +465,8 @@ const updateVectorColor = (oldFullHex, newFullHex) => {
     const obj = activeObject.value;
     if (!obj) return;
     const targetHex = new fabric.Color(oldFullHex).toHex();
+    const targetRgb = new fabric.Color(oldFullHex).getSource();
+    const COLOR_MATCH_DIST = 18; // 与取色合并阈值一致，改一个色块时同步相近色
 
     // 如果是文字，且正在使用整体颜色，会覆盖单独的字符颜色
     if (obj.type === 'i-text' || obj.type === 'text') {
@@ -429,9 +475,24 @@ const updateVectorColor = (oldFullHex, newFullHex) => {
         obj.styles = {}; // 简单粗暴：重置所有单字颜色
         setTimeout(sync, 10);
     } else {
+        const isClose = (hexStr) => {
+            if (!hexStr) return false;
+            if (hexStr === targetHex) return true;
+            try {
+                const rgb = new fabric.Color('#' + hexStr).getSource();
+                const dr = rgb[0] - targetRgb[0];
+                const dg = rgb[1] - targetRgb[1];
+                const db = rgb[2] - targetRgb[2];
+                return Math.sqrt(dr * dr + dg * dg + db * db) < COLOR_MATCH_DIST;
+            } catch (e) {
+                return false;
+            }
+        };
         traverseObjects(obj, (child) => {
-            if (toHex(child.fill) === targetHex) child.set('fill', newFullHex);
-            if (toHex(child.stroke) === targetHex) child.set('stroke', newFullHex);
+            const fillH = toHex(child.fill);
+            const strokeH = toHex(child.stroke);
+            if (isClose(fillH)) child.set('fill', newFullHex);
+            if (isClose(strokeH)) child.set('stroke', newFullHex);
         });
     }
     

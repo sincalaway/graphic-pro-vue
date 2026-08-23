@@ -301,16 +301,90 @@ class CanvasManager {
   toggleSnap(val) { this.snapEnabled = val; if(!val) this.clearGuides(); }
   toggleGuides(val) { this.guidesVisible = val; if(!val) this.clearGuides(); }
 
-  // --- 通用 ---
-  extractColors(imgElement) {
-    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
-    const maxDim = 200; const scale = Math.min(1, maxDim / Math.max(imgElement.width, imgElement.height));
-    canvas.width = Math.floor(imgElement.width * scale); canvas.height = Math.floor(imgElement.height * scale);
+  // --- 通用：精准主色提取（量化 + 频率排序 + 相似色合并）---
+  extractColors(imgElement, maxColors = 8) {
+    if (!imgElement || !imgElement.width || !imgElement.height) return [];
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    // 缩放到合适尺寸，兼顾速度与代表性
+    const maxDim = 120;
+    const scale = Math.min(1, maxDim / Math.max(imgElement.width, imgElement.height));
+    canvas.width = Math.max(1, Math.floor(imgElement.width * scale));
+    canvas.height = Math.max(1, Math.floor(imgElement.height * scale));
     ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const colors = new Set();
-    for(let i=0; i<data.length; i+=1600) { if(colors.size >= 6) break; const r=data[i], g=data[i+1], b=data[i+2], a=data[i+3]; if(a > 200) colors.add(`rgb(${r},${g},${b})`); }
-    return Array.from(colors);
+
+    let data;
+    try {
+      data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    } catch (e) {
+      return [];
+    }
+
+    // 1. 5-bit 量化（每通道 0-31），统计出现次数
+    const buckets = new Map(); // key: "r,g,b" (量化后) -> { count, rSum, gSum, bSum }
+    const step = 4; // 每隔若干像素采样，加快速度
+    for (let i = 0; i < data.length; i += 4 * step) {
+      const a = data[i + 3];
+      if (a < 128) continue; // 忽略半透明/透明像素
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      // 量化到 32 级
+      const qr = r >> 3;
+      const qg = g >> 3;
+      const qb = b >> 3;
+      const key = `${qr},${qg},${qb}`;
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = { count: 0, rSum: 0, gSum: 0, bSum: 0 };
+        buckets.set(key, bucket);
+      }
+      bucket.count++;
+      bucket.rSum += r;
+      bucket.gSum += g;
+      bucket.bSum += b;
+    }
+
+    if (buckets.size === 0) return [];
+
+    // 2. 转为平均色列表，按频率降序
+    let palette = Array.from(buckets.values())
+      .map((b) => ({
+        r: Math.round(b.rSum / b.count),
+        g: Math.round(b.gSum / b.count),
+        b: Math.round(b.bSum / b.count),
+        count: b.count,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    // 3. 合并过于接近的颜色（欧氏距离阈值，优先保留高频色）
+    const MERGE_DIST = 28; // 约 11% 的 RGB 空间距离
+    const merged = [];
+    for (const c of palette) {
+      let found = false;
+      for (const m of merged) {
+        const dr = c.r - m.r;
+        const dg = c.g - m.g;
+        const db = c.b - m.b;
+        if (Math.sqrt(dr * dr + dg * dg + db * db) < MERGE_DIST) {
+          // 加权平均到高频代表色
+          const total = m.count + c.count;
+          m.r = Math.round((m.r * m.count + c.r * c.count) / total);
+          m.g = Math.round((m.g * m.count + c.g * c.count) / total);
+          m.b = Math.round((m.b * m.count + c.b * c.count) / total);
+          m.count = total;
+          found = true;
+          break;
+        }
+      }
+      if (!found) merged.push({ ...c });
+      if (merged.length >= maxColors * 2) break; // 预留合并空间
+    }
+
+    // 4. 再按频率取 top N
+    merged.sort((a, b) => b.count - a.count);
+    return merged.slice(0, maxColors).map((c) => `rgb(${c.r},${c.g},${c.b})`);
   }
   
   toggleGrid() {
