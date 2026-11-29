@@ -1,4 +1,8 @@
-# 🎨 Graphic Pro Vue
+<p align="center"><img src="public/logo-wordmark.svg" alt="Graphic Pro" width="300"></p>
+
+# Graphic Pro Vue
+
+在线体验：<https://graphic-pro-vue.pages.dev>
 
 > 一个基于 Vue 3 + Fabric.js 构建的轻量级、高性能在线矢量图形设计工具。
 
@@ -73,12 +77,26 @@ src/
 │   ├── CanvasManager.js # Fabric.js 核心逻辑封装（单例模式）
 │   └── HistoryManager.js# 撤销重做历史栈管理
 ├── data/
-│   └── library.js       # SVG 素材库数据
+│   └── library.js       # SVG 素材库数据（异步按需加载）
 ├── assets/              # 静态资源
-└── App.vue              # 主入口
+└── App.vue              # 主入口（含移动端“素材/属性”标签切换）
+public/                  # logo、favicon、og-image、site.webmanifest
+```
 
-🤝 贡献指南
+## 🎨 品牌与 Logo
+
+紫罗兰渐变圆角方块中是一笔几何构成的 “G”（Graphic），G 的起笔端点是一个琥珀色的方形矢量锚点，并带出一根贝塞尔控制柄——象征矢量路径编辑与取色换色。主色 `#7C3AED`（紫罗兰），辅色 `#FCD34D`（琥珀）。文件位于 `public/`：`logo.svg`、`logo-wordmark.svg`、`favicon.svg`、`favicon-32.png`、`apple-touch-icon.png`、`og-image.png`。
+
+## ⌨️ 快捷键
+
+| 操作 | 快捷键 |
+| --- | --- |
+| 撤销 / 重做 | Ctrl+Z / Ctrl+Y（或 Ctrl+Shift+Z） |
+| 复制所选 | Ctrl+C |
+| 删除所选 | Delete / Backspace（编辑文字时不会误删对象） |
+
+## 🤝 贡献指南
 欢迎提交 Issue 或 Pull Request！如果您想增加新的 SVG 图标或功能，请确保代码风格一致。
 
-📄 开源协议
+## 📄 开源协议
 本项目基于 MIT License 开源。

@@ -1,206 +1,241 @@
 <template>
-  <div class="sidebar-panel">
+  <aside class="sidebar-panel" aria-label="素材与工具">
     <div class="logo-area">
-        <i class="fas fa-shapes logo-icon"></i> &nbsp; GRAPHIC PRO
+        <img src="/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">Graphic <span>Pro</span></span>
     </div>
 
-    <div class="text-tool-box">
-        <div class="panel-head">文笺输入栏</div>
+    <section class="text-tool-box" aria-labelledby="text-tool-title">
+        <div class="panel-head" id="text-tool-title">添加文字</div>
         <div class="tool-row">
-            <input type="text" v-model="textInput" class="std-input" placeholder="输入内容...">
+            <label class="sr-only" for="text-input">文字内容</label>
+            <input id="text-input" type="text" v-model="textInput" class="std-input" placeholder="输入文字内容…" maxlength="200" @keydown.enter="addText">
         </div>
         <div class="tool-row">
-            <input type="number" v-model="textSize" class="std-input" style="width:80px" min="8">
-            <button class="icon-btn" :class="{active: isBold}" @click="isBold=!isBold"><i class="fas fa-bold"></i></button>
-            <button class="icon-btn" :class="{active: isItalic}" @click="isItalic=!isItalic"><i class="fas fa-italic"></i></button>
-            <button class="btn-main" style="width:auto; flex:1; padding:8px" @click="addText">添加</button>
+            <label class="sr-only" for="text-size">字号</label>
+            <input id="text-size" type="number" v-model.number="textSize" class="std-input size-input" min="8" max="400" title="字号">
+            <button class="icon-btn" :aria-pressed="isBold" @click="isBold=!isBold" title="加粗" aria-label="加粗"><i class="fas fa-bold" aria-hidden="true"></i></button>
+            <button class="icon-btn" :aria-pressed="isItalic" @click="isItalic=!isItalic" title="斜体" aria-label="斜体"><i class="fas fa-italic" aria-hidden="true"></i></button>
+            <button class="btn-main add-btn" :disabled="!textInput.trim()" @click="addText">
+                <i class="fas fa-plus" aria-hidden="true"></i> 添加
+            </button>
         </div>
-    </div>
+    </section>
 
-    <div class="upload-box" style="padding:12px; border-bottom:1px solid var(--border)">
-        <label class="btn-main">
-            <i class="fas fa-cloud-upload-alt"></i> 上传素材
-            <input type="file" hidden accept="image/*, .svg" @change="handleUpload">
+    <div class="upload-box">
+        <label class="btn-main upload-btn">
+            <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i> 上传图片 / SVG
+            <input type="file" class="sr-only" accept="image/*,.svg" @change="handleUpload">
         </label>
+        <p v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</p>
     </div>
 
     <div class="library-container">
+        <div v-if="!library" class="library-loading" aria-live="polite">
+            <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> 素材库加载中…
+        </div>
         <div v-for="(paths, category) in library" :key="category" class="accordion-item">
-            <div class="accordion-header" :class="{ active: activeCategory === category }" @click="toggleCategory(category)">
-                <span>{{ category }} <small style="opacity:0.5; font-weight:normal">({{ paths.length }})</small></span>
-                <i class="fas fa-chevron-down"></i>
-            </div>
-            
-            <div class="accordion-content" v-show="activeCategory === category">
+            <button
+                class="accordion-header"
+                :class="{ active: activeCategory === category }"
+                :aria-expanded="activeCategory === category"
+                @click="toggleCategory(category)"
+            >
+                <span>{{ category }} <small class="count">({{ paths.length }})</small></span>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </button>
+
+            <div class="accordion-content" v-if="activeCategory === category">
                 <div class="assets-grid">
-                    <div 
-                        v-for="(p, i) in paths.slice((pageMap[category] - 1) * PAGE_SIZE, pageMap[category] * PAGE_SIZE)" 
-                        :key="i" 
+                    <div
+                        v-for="(p, i) in pageItems(category)"
+                        :key="(pageMap[category] - 1) * PAGE_SIZE + i"
                         class="asset-item"
                     >
-                        <div class="visual-wrapper">
-                            <div 
-                                v-if="p.trim().startsWith('<svg') || p.trim().startsWith('<?xml')" 
-                                v-html="p" 
-                                class="svg-renderer"
-                            ></div>
-
-                            <svg 
-                                v-else 
-                                :viewBox="category === '我的图标' ? '0 0 1024 1024' : '0 0 24 24'" 
-                            >
-                                <path :d="p"/>
-                            </svg>
+                        <div class="visual-wrapper" aria-hidden="true">
+                            <!-- 内置素材库为本地静态可信数据，才允许 v-html；用户上传内容不会走这里 -->
+                            <div v-if="isSvgMarkup(p)" v-html="p" class="svg-renderer"></div>
+                            <svg v-else viewBox="0 0 24 24"><path :d="p"/></svg>
                         </div>
 
-                        <div 
+                        <button
                             class="interaction-mask"
+                            :aria-label="`添加 ${category} 素材 ${(pageMap[category] - 1) * PAGE_SIZE + i + 1}`"
                             @dragstart.prevent.stop
                             @mousedown.prevent
                             @click.stop="addPath(p)"
-                        ></div>
+                        ></button>
                     </div>
                 </div>
 
                 <div v-if="paths.length > PAGE_SIZE" class="pagination-bar">
-                    <button class="page-btn" :disabled="pageMap[category] <= 1" @click="changePage(category, -1)">
-                        <i class="fas fa-chevron-left"></i>
+                    <button class="page-btn" aria-label="上一页" :disabled="pageMap[category] <= 1" @click="changePage(category, -1)">
+                        <i class="fas fa-chevron-left" aria-hidden="true"></i>
                     </button>
-                    <span class="page-info">
-                        {{ pageMap[category] }} / {{ Math.ceil(paths.length / PAGE_SIZE) }}
-                    </span>
-                    <button class="page-btn" :disabled="pageMap[category] >= Math.ceil(paths.length / PAGE_SIZE)" @click="changePage(category, 1)">
-                        <i class="fas fa-chevron-right"></i>
+                    <span class="page-info">{{ pageMap[category] }} / {{ totalPages(category) }}</span>
+                    <button class="page-btn" aria-label="下一页" :disabled="pageMap[category] >= totalPages(category)" @click="changePage(category, 1)">
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
         </div>
     </div>
-  </div>
+  </aside>
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, reactive, shallowRef, onMounted } from 'vue';
 import { canvasManager } from '../core/CanvasManager';
-import { pathDB } from '../data/library';
 import { fabric } from 'fabric';
 
 const textInput = ref('辅助设计系统');
 const textSize = ref(40);
 const isBold = ref(false);
 const isItalic = ref(false);
-const library = pathDB;
+const uploadError = ref('');
+
+// 素材库约 1.1MB，改为异步按需加载，首屏不再被它阻塞
+const library = shallowRef(null);
 
 const ITEMS_PER_ROW = 4;
 const ROWS_PER_PAGE = 6;
 const PAGE_SIZE = ITEMS_PER_ROW * ROWS_PER_PAGE;
+const MAX_UPLOAD_MB = 15;
 
-const pageMap = reactive({}); 
-for (const key in library) { pageMap[key] = 1; }
+const pageMap = reactive({});
+const activeCategory = ref('基础形状');
+
+onMounted(async () => {
+    try {
+        const { pathDB } = await import('../data/library');
+        for (const key in pathDB) pageMap[key] = 1;
+        library.value = pathDB;
+    } catch (e) {
+        console.error('素材库加载失败', e);
+        library.value = {};
+    }
+});
+
+const isSvgMarkup = (p) => {
+    const t = p.trimStart();
+    return t.startsWith('<svg') || t.startsWith('<?xml');
+};
+const totalPages = (cat) => Math.ceil(library.value[cat].length / PAGE_SIZE);
+const pageItems = (cat) => library.value[cat].slice((pageMap[cat] - 1) * PAGE_SIZE, pageMap[cat] * PAGE_SIZE);
 
 const changePage = (cat, delta) => {
-    const totalPages = Math.ceil(library[cat].length / PAGE_SIZE);
     const newPage = pageMap[cat] + delta;
-    if (newPage >= 1 && newPage <= totalPages) pageMap[cat] = newPage;
+    if (newPage >= 1 && newPage <= totalPages(cat)) pageMap[cat] = newPage;
 };
 
-const activeCategory = ref('基础形状');
 const toggleCategory = (cat) => {
-    if (activeCategory.value === cat) activeCategory.value = '';
-    else activeCategory.value = cat;
+    activeCategory.value = activeCategory.value === cat ? '' : cat;
+};
+
+const canvasCenter = () => ({
+    left: canvasManager.canvas.width / 2,
+    top: canvasManager.canvas.height / 2,
+    originX: 'center',
+    originY: 'center',
+});
+
+/** 统一把对象放到画布中心、选中并记录历史 */
+const placeObject = (obj, width = 200) => {
+    const canvas = canvasManager.canvas;
+    if (!canvas || !obj) return;
+    obj.set(canvasCenter());
+    // 画布较小（移动端）时按比例缩小，避免超出可视区域
+    const maxW = Math.min(width, canvas.width * 0.6, canvas.height * 0.6);
+    obj.scaleToWidth(maxW);
+    canvas.add(obj);
+    obj.setCoords();
+    canvas.setActiveObject(obj);
+    canvas.requestRenderAll();
+    canvasManager.history.save();
 };
 
 const addText = () => {
-    const text = new fabric.IText(textInput.value, {
-        left: canvasManager.canvas.width / 2, top: canvasManager.canvas.height / 2,
-        fontSize: textSize.value, fontWeight: isBold.value ? 'bold' : 'normal', fontStyle: isItalic.value ? 'italic' : 'normal',
-        fontFamily: 'Inter', fill: '#333333', originX: 'center', originY: 'center'
+    if (!canvasManager.canvas) return;
+    const content = textInput.value.trim();
+    if (!content) return;
+    const size = Math.min(400, Math.max(8, Number(textSize.value) || 40));
+    textSize.value = size;
+    const text = new fabric.IText(content, {
+        ...canvasCenter(),
+        fontSize: size,
+        fontWeight: isBold.value ? 'bold' : 'normal',
+        fontStyle: isItalic.value ? 'italic' : 'normal',
+        fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif',
+        fill: '#333333',
     });
-    canvasManager.canvas.add(text); canvasManager.canvas.setActiveObject(text); canvasManager.history.save();
+    canvasManager.canvas.add(text);
+    canvasManager.canvas.setActiveObject(text);
+    canvasManager.history.save();
 };
 
 const addPath = (d) => {
-    const isComplex = d.trim().startsWith('<svg') || d.trim().startsWith('<?xml');
-
-    if (isComplex) {
+    if (!canvasManager.canvas) return;
+    if (isSvgMarkup(d)) {
         fabric.loadSVGFromString(d, (objects, options) => {
             if (!objects || objects.length === 0) return;
             const group = fabric.util.groupSVGElements(objects, options);
             if (!group.width || !group.height) return;
-
-            group.set({ 
-                left: canvasManager.canvas.width / 2, 
-                top: canvasManager.canvas.height / 2, 
-                originX: 'center', 
-                originY: 'center',
-                objectCaching: false,
-                subTargetCheck: true 
-            });
-
-            group.scaleToWidth(200);
-            
-            canvasManager.canvas.add(group);
-            group.setCoords(); 
-            
-            canvasManager.canvas.setActiveObject(group);
-            canvasManager.canvas.requestRenderAll();
-            canvasManager.history.save();
+            group.set({ objectCaching: false, subTargetCheck: true });
+            placeObject(group);
         });
     } else {
-        const path = new fabric.Path(d, { 
-            fill: '#3794ff',
-            objectCaching: false
-        });
-        path.set({ 
-            left: canvasManager.canvas.width / 2, 
-            top: canvasManager.canvas.height / 2, 
-            originX: 'center', 
-            originY: 'center'
-        });
-        path.scaleToWidth(200); 
-        
-        canvasManager.canvas.add(path);
-        path.setCoords(); 
-        canvasManager.canvas.setActiveObject(path);
-        canvasManager.canvas.requestRenderAll();
-        canvasManager.history.save();
+        placeObject(new fabric.Path(d, { fill: '#7c3aed', objectCaching: false }));
     }
 };
 
 const handleUpload = (e) => {
-    const file = e.target.files[0];
-    if(!file) return;
+    const input = e.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    uploadError.value = '';
+    if (!file || !canvasManager.canvas) return;
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        uploadError.value = `文件过大（上限 ${MAX_UPLOAD_MB}MB）`;
+        return;
+    }
+    const isSvg = file.type.includes('svg') || /\.svg$/i.test(file.name);
+    if (!isSvg && !file.type.startsWith('image/')) {
+        uploadError.value = '仅支持图片或 SVG 文件';
+        return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => { uploadError.value = '读取文件失败，请重试'; };
     reader.onload = (f) => {
         const data = f.target.result;
-        if (file.type.includes('svg')) {
-            fabric.loadSVGFromURL(data, (objects, options) => {
-                const group = fabric.util.groupSVGElements(objects, options);
-                group.set({ left: canvasManager.canvas.width/2, top: canvasManager.canvas.height/2, originX: 'center', originY: 'center' });
-                group.scaleToWidth(200); 
-                canvasManager.canvas.add(group); canvasManager.canvas.setActiveObject(group); canvasManager.history.save();
+        if (isSvg) {
+            // Fabric 只解析 SVG 图形元素，不执行其中的脚本
+            fabric.loadSVGFromString(data, (objects, options) => {
+                if (!objects || objects.length === 0) { uploadError.value = 'SVG 中没有可识别的图形'; return; }
+                placeObject(fabric.util.groupSVGElements(objects, options));
             });
         } else {
             fabric.Image.fromURL(data, (img) => {
-                img.set({ left: canvasManager.canvas.width/2, top: canvasManager.canvas.height/2, originX: 'center', originY: 'center' });
-                img.scaleToWidth(300);
-                canvasManager.canvas.add(img); canvasManager.canvas.setActiveObject(img); canvasManager.history.save();
+                if (!img || !img.width) { uploadError.value = '图片解析失败'; return; }
+                placeObject(img, 300);
             });
         }
     };
-    reader.readAsDataURL(file); e.target.value = '';
+    if (isSvg) reader.readAsText(file);
+    else reader.readAsDataURL(file);
 };
 </script>
 
 <style scoped>
-.sidebar-panel {
-    height: 100%;
-    background: var(--bg-sidebar);
-    border-right: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
+.sidebar-panel { overflow: hidden; }
+
+.size-input { flex: 0 0 72px; width: 72px; }
+.add-btn { flex: 1; }
+.upload-box { padding: 0 var(--space-3) var(--space-3); border-bottom: 1px solid var(--border); }
+.upload-btn { width: 100%; background: var(--bg-tool); border: 1px dashed var(--border-strong); color: var(--text-main); font-weight: 500; }
+.upload-btn:hover { background: var(--primary-soft); border-color: var(--primary-light); color: #fff; }
+.upload-error { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--danger); }
+.library-loading { padding: var(--space-5); text-align: center; color: var(--text-muted); font-size: var(--fs-sm); }
+.count { color: var(--text-muted); font-weight: 400; margin-left: 2px; }
 
 .library-container {
     flex: 1;
@@ -208,24 +243,24 @@ const handleUpload = (e) => {
     min-height: 0;
     padding-bottom: 20px;
     scrollbar-width: thin; 
-    scrollbar-color: #555 #222;
+    scrollbar-color: var(--border-strong) transparent;
 }
 .library-container::-webkit-scrollbar { width: 10px; }
-.library-container::-webkit-scrollbar-track { background: #1e1e1e; }
-.library-container::-webkit-scrollbar-thumb { background-color: #555; border-radius: 5px; border: 2px solid #1e1e1e; }
+.library-container::-webkit-scrollbar-track { background: transparent; }
+.library-container::-webkit-scrollbar-thumb { background-color: var(--border-strong); border-radius: 5px; border: 2px solid var(--panel-bg); }
 .library-container::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
 
-.accordion-item { border-bottom: 1px solid #333; }
+.accordion-item { border-bottom: 1px solid var(--border); }
 .accordion-header {
-    width: 100%; padding: 12px 15px; background: #252525; color: var(--text-sub);
-    font-size: 12px; font-weight: 700; text-transform: uppercase; cursor: pointer;
-    display: flex; justify-content: space-between; align-items: center; transition: 0.2s; letter-spacing: 0.5px;
+    width: 100%; padding: 12px 14px; background: transparent; color: var(--text-sub);
+    font-size: var(--fs-md); font-weight: 600; cursor: pointer; border: none; border-left: 3px solid transparent;
+    display: flex; justify-content: space-between; align-items: center; transition: background .15s, color .15s; text-align: left;
 }
-.accordion-header:hover { color: #fff; background: #2a2a2a; }
-.accordion-header.active { color: var(--accent); border-left: 3px solid var(--accent); background: #222; }
+.accordion-header:hover { color: #fff; background: var(--bg-elev); }
+.accordion-header.active { color: var(--primary-light); border-left-color: var(--primary-light); background: var(--bg-elev); }
 .accordion-header i { transition: transform 0.3s; font-size: 12px; }
 .accordion-header.active i { transform: rotate(180deg); }
-.accordion-content { padding: 10px; background: var(--bg-sidebar); }
+.accordion-content { padding: 10px 4px; }
 
 .assets-grid { 
     display: grid; 
@@ -245,7 +280,8 @@ const handleUpload = (e) => {
     padding: 4px; 
     overflow: hidden; /* 防止溢出内容影响布局，但遮罩层必须覆盖内部所有 */
 }
-.asset-item:hover { background: #444; border-color: var(--accent); transform: scale(1.1); z-index: 2; box-shadow: 0 6px 15px rgba(0,0,0,0.5); }
+.asset-item { fill: #cfc9dc; }
+.asset-item:hover, .asset-item:focus-within { background: var(--bg-hover); border-color: var(--primary-light); fill: #fff; transform: scale(1.06); z-index: 2; box-shadow: var(--shadow-md); }
 
 /* ★★★ 视觉层修正 ★★★ 
    1. pointer-events: none 禁止所有鼠标交互
@@ -296,9 +332,13 @@ const handleUpload = (e) => {
     z-index: 100;
     cursor: pointer;
     background: transparent;
+    border: none;
+    padding: 0;
+    border-radius: inherit;
 }
+.interaction-mask:focus-visible { outline: 2px solid var(--primary-light); outline-offset: -2px; }
 
-/* 分页部分保持不变 */
+/* 分页 */
 .pagination-bar {
     display: flex;
     justify-content: center;
@@ -306,13 +346,13 @@ const handleUpload = (e) => {
     gap: 15px;
     margin-top: 15px;
     padding-top: 10px;
-    border-top: 1px solid #333;
+    border-top: 1px solid var(--border);
 }
 .page-btn {
-    background: #2a2a2a; border: 1px solid #444; color: #ccc; width: 28px; height: 28px;
+    background: var(--bg-tool); border: 1px solid var(--border-strong); color: var(--text-sub); width: 30px; height: 30px;
     border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
 }
-.page-btn:hover:not(:disabled) { background: var(--accent); color: white; border-color: var(--accent); }
+.page-btn:hover:not(:disabled) { background: var(--primary); color: white; border-color: var(--primary); }
 .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.page-info { font-size: 12px; color: #888; min-width: 40px; text-align: center; }
+.page-info { font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 40px; text-align: center; }
 </style>

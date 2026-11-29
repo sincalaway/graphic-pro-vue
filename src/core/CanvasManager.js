@@ -1,6 +1,20 @@
 import { fabric } from 'fabric';
 import { HistoryManager } from './HistoryManager';
 
+// 修复 Fabric 5.3.0 的已知问题：textBaseline 误写为 'alphabetical'（合法值为 'alphabetic'），
+// 每次绘制文字都会在控制台刷出警告。逻辑与原实现一致，仅更正该值。
+fabric.Text.prototype._setTextStyles = function (ctx, charStyle, forMeasuring) {
+  ctx.textBaseline = 'alphabetic';
+  if (this.path) {
+    switch (this.pathAlign) {
+      case 'center': ctx.textBaseline = 'middle'; break;
+      case 'ascender': ctx.textBaseline = 'top'; break;
+      case 'descender': ctx.textBaseline = 'bottom'; break;
+    }
+  }
+  ctx.font = this._getFontDeclaration(charStyle, forMeasuring);
+};
+
 // 1. 注册自定义滤镜 (保持 WebGL 支持与健壮性)
 fabric.Image.filters.ReplaceColor = fabric.util.createClass(fabric.Image.filters.BaseFilter, {
   type: 'ReplaceColor',
@@ -82,6 +96,7 @@ class CanvasManager {
     this.SNAP_THRESHOLD = 8;
     this.CANVAS_GUIDE_COLOR = '#00e0ff';
     this.OBJECT_GUIDE_COLOR = '#ff6b6b';
+    this._paletteCache = new WeakMap();
   }
 
   init(id, width, height) {
@@ -90,12 +105,27 @@ class CanvasManager {
       width, height,
       backgroundColor: '#ffffff',
       preserveObjectStacking: true,
-      selectionColor: 'rgba(55, 148, 255, 0.3)',
-      selectionBorderColor: '#3794ff',
+      selectionColor: 'rgba(139, 92, 246, 0.18)',
+      selectionBorderColor: '#8b5cf6',
     });
+    // 统一控制点样式（紫罗兰品牌色）
+    Object.assign(fabric.Object.prototype, {
+      borderColor: '#8b5cf6', cornerColor: '#ffffff', cornerStrokeColor: '#7c3aed',
+      cornerStyle: 'circle', transparentCorners: false, cornerSize: 10,
+    });
+    this.gridGroup = null;
+    this.guides = [];
     this.history = new HistoryManager(this.canvas);
     this.bindEvents();
     this.initAligningGuidelines();
+  }
+
+  /** 调整画布尺寸；若网格开启则按新尺寸重建，避免拉大窗口后网格缺一块 */
+  resize(width, height) {
+    if (!this.canvas || !width || !height) return;
+    this.canvas.setDimensions({ width, height });
+    if (this.gridGroup) { this.toggleGrid(); this.toggleGrid(); }
+    this.canvas.requestRenderAll();
   }
 
   bindEvents() {
@@ -106,10 +136,15 @@ class CanvasManager {
     this.canvas.on('object:modified', save);
     this.canvas.on('object:added', save);
     this.canvas.on('object:removed', save);
+    // 撤销/重做后 loadFromJSON 会清空网格，这里按原开关状态重建
+    this.canvas.on('history:restored', () => {
+      if (this.gridGroup) { this.gridGroup = null; this.toggleGrid(); }
+      this.guides = [];
+    });
   }
 
   // --- 图片颜色滤镜管理 ---
-  applyImageColorFilter(obj, srcRgb, targetHex, tolerance) {
+  applyImageColorFilter(obj, srcRgb, targetHex, tolerance, commit = true) {
       if (!obj || obj.type !== 'image') return;
 
       const targetRgb = new fabric.Color(targetHex).getSource(); // [r,g,b,a]
@@ -139,7 +174,7 @@ class CanvasManager {
 
       obj.applyFilters();
       this.canvas.requestRenderAll();
-      this.history.save();
+      if (commit) this.history.save();
   }
 
   // --- 智能吸附 (核心升级：支持多线同时显示与精准中心线) ---
@@ -304,7 +339,14 @@ class CanvasManager {
   // --- 通用：精准主色提取（量化 + 频率排序 + 相似色合并）---
   extractColors(imgElement, maxColors = 8) {
     if (!imgElement || !imgElement.width || !imgElement.height) return [];
+    const cached = this._paletteCache.get(imgElement);
+    if (cached && cached.max === maxColors) return cached.colors;
+    const colors = this._extractColors(imgElement, maxColors);
+    this._paletteCache.set(imgElement, { max: maxColors, colors });
+    return colors;
+  }
 
+  _extractColors(imgElement, maxColors) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     // 缩放到合适尺寸，兼顾速度与代表性
@@ -388,6 +430,7 @@ class CanvasManager {
   }
   
   toggleGrid() {
+    if (!this.canvas) return;
     if (this.gridGroup) { this.canvas.remove(this.gridGroup); this.gridGroup = null; } else {
       const gridSize = 40, width = this.canvas.width, height = this.canvas.height;
       const lines = [], opts = { stroke: 'rgba(0,0,0,0.1)', strokeWidth: 1, selectable: false, evented: false };
@@ -400,6 +443,7 @@ class CanvasManager {
   }
   
   align(pos) {
+    if (!this.canvas) return;
     const active = this.canvas.getActiveObject(); if (!active) return;
     const w = this.canvas.width, h = this.canvas.height, b = active.getBoundingRect(true);
     switch (pos) {
@@ -414,6 +458,7 @@ class CanvasManager {
   }
 
   setLayer(pos) {
+      if (!this.canvas) return;
       const active = this.canvas.getActiveObject(); if (!active) return;
       if (pos === 'front') active.bringToFront();
       if (pos === 'back') { active.sendToBack(); if (this.gridGroup) this.gridGroup.sendToBack(); }
@@ -421,16 +466,18 @@ class CanvasManager {
   }
 
   cloneObject() {
+      if (!this.canvas) return;
       const active = this.canvas.getActiveObject(); if (!active) return;
       active.clone((cloned) => {
           this.canvas.discardActiveObject();
           cloned.set({ left: cloned.left + 20, top: cloned.top + 20, evented: true });
-          if (cloned.type === 'activeSelection') { cloned.canvas = this.canvas; cloned.forEachObject(o => this.canvas.add(o)); cloned.setCoords(); } else { this.canvas.add(cloned); }
+          if (cloned.type === 'activeSelection') { cloned.canvas = this.canvas; this.history.batch(() => cloned.forEachObject(o => this.canvas.add(o))); cloned.setCoords(); } else { this.canvas.add(cloned); }
           this.canvas.setActiveObject(cloned); this.canvas.requestRenderAll(); this.history.save();
       });
   }
 
   export(type) {
+      if (!this.canvas) return;
       const objects = this.canvas.getObjects().filter(o => !o.isGrid && !o.excludeFromExport && !o.isGuide);
       if(objects.length === 0) { alert('画布为空'); return; }
       this.canvas.discardActiveObject(); 
@@ -442,17 +489,30 @@ class CanvasManager {
           const svgData = this.canvas.toSVG({ viewBox: { x: minX, y: minY, width: w, height: h }, width: w + 'px', height: h + 'px' });
           this.downloadFile(svgData, 'design.svg', 'image/svg+xml;charset=utf-8');
       } else {
+          // 修复：导出 PNG 时网格/辅助线会被一起渲染进图片，这里临时隐藏
+          const helpers = this.canvas.getObjects().filter(o => o.isGrid || o.isGuide || o.excludeFromExport);
+          const prevVisible = helpers.map(o => o.visible);
+          helpers.forEach(o => { o.visible = false; });
           const prevVpt = this.canvas.viewportTransform, prevW = this.canvas.width, prevH = this.canvas.height;
-          this.canvas.setWidth(w); this.canvas.setHeight(h); this.canvas.viewportTransform = [1, 0, 0, 1, -minX, -minY];
-          const dataURL = this.canvas.toDataURL({ format: 'png', multiplier: 2, enableRetinaScaling: true });
-          this.canvas.setWidth(prevW); this.canvas.setHeight(prevH); this.canvas.viewportTransform = prevVpt; this.canvas.requestRenderAll();
-          const link = document.createElement('a'); link.href = dataURL; link.download = 'design.png'; link.click();
+          let dataURL;
+          try {
+            this.canvas.setWidth(w); this.canvas.setHeight(h); this.canvas.viewportTransform = [1, 0, 0, 1, -minX, -minY];
+            dataURL = this.canvas.toDataURL({ format: 'png', multiplier: 2, enableRetinaScaling: true });
+          } finally {
+            this.canvas.setWidth(prevW); this.canvas.setHeight(prevH); this.canvas.viewportTransform = prevVpt;
+            helpers.forEach((o, i) => { o.visible = prevVisible[i]; });
+            this.canvas.requestRenderAll();
+          }
+          const link = document.createElement('a'); link.href = dataURL; link.download = 'design.png';
+          document.body.appendChild(link); link.click(); document.body.removeChild(link);
       }
   }
 
   downloadFile(data, name, type) {
       const blob = new Blob([data], {type: type}); const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      // 释放 Blob URL，避免多次导出累积内存
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 

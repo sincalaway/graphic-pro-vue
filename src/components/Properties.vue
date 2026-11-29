@@ -1,104 +1,104 @@
 <template>
-  <div class="props-panel">
-    <div class="panel-header">{{ title }}</div>
+  <aside class="props-panel" aria-label="属性面板">
+    <h2 class="panel-header">{{ title }}</h2>
 
     <div class="panel-content" v-if="activeObject">
-        <div class="prop-section" style="margin-top:0">
-            <label>对齐与分布</label>
+        <div class="prop-section first">
+            <div class="section-label">对齐与分布</div>
             <div class="align-grid">
-                <button @click="align('left')" title="左对齐"><i class="fas fa-align-left"></i></button>
-                <button @click="align('center')" title="水平居中"><i class="fas fa-align-center"></i></button>
-                <button @click="align('right')" title="右对齐"><i class="fas fa-align-right"></i></button>
-                <button @click="align('top')" title="顶对齐"><i class="fas fa-align-left fa-rotate-90"></i></button>
-                <button @click="align('middle')" title="垂直居中"><i class="fas fa-align-center fa-rotate-90"></i></button>
-                <button @click="align('bottom')" title="底对齐"><i class="fas fa-align-right fa-rotate-90"></i></button>
+                <button @click="align('left')" title="左对齐" aria-label="左对齐"><i class="fas fa-align-left"></i></button>
+                <button @click="align('center')" title="水平居中" aria-label="水平居中"><i class="fas fa-align-center"></i></button>
+                <button @click="align('right')" title="右对齐" aria-label="右对齐"><i class="fas fa-align-right"></i></button>
+                <button @click="align('top')" title="顶对齐" aria-label="顶对齐"><i class="fas fa-align-left fa-rotate-90"></i></button>
+                <button @click="align('middle')" title="垂直居中" aria-label="垂直居中"><i class="fas fa-align-center fa-rotate-90"></i></button>
+                <button @click="align('bottom')" title="底对齐" aria-label="底对齐"><i class="fas fa-align-right fa-rotate-90"></i></button>
             </div>
         </div>
 
         <div class="prop-row">
             <div class="input-group">
-                <label>X</label>
-                <input type="number" v-model.number="props.left" @change="update('left')">
+                <label for="prop-left">X</label>
+                <input id="prop-left" type="number" v-model.number="props.left" @change="update('left')">
             </div>
             <div class="input-group">
-                <label>Y</label>
-                <input type="number" v-model.number="props.top" @change="update('top')">
+                <label for="prop-top">Y</label>
+                <input id="prop-top" type="number" v-model.number="props.top" @change="update('top')">
             </div>
         </div>
         <div class="prop-row">
             <div class="input-group">
-                <label>W</label>
-                <input type="number" v-model.number="props.width" @change="update('width')">
+                <label for="prop-width">W</label>
+                <input id="prop-width" type="number" v-model.number="props.width" @change="update('width')">
             </div>
             <div class="input-group">
-                <label>H</label>
-                <input type="number" v-model.number="props.height" @change="update('height')">
+                <label for="prop-height">H</label>
+                <input id="prop-height" type="number" v-model.number="props.height" @change="update('height')">
             </div>
         </div>
         
         <div class="prop-section">
-            <label>透明度 {{ Math.round(props.opacity*100) }}%</label>
-            <input type="range" min="0" max="1" step="0.05" v-model.number="props.opacity" @input="update('opacity')">
+            <label for="prop-opacity">透明度 {{ Math.round(props.opacity*100) }}%</label>
+            <input id="prop-opacity" type="range" min="0" max="1" step="0.05" v-model.number="props.opacity" @input="update('opacity', false)" @change="commit">
         </div>
 
         <div class="prop-section">
-            <label>变形 (Skew)</label>
+            <div class="section-label">变形 (Skew)</div>
             <div class="prop-row">
                 <div class="input-group">
-                    <label>X倾斜</label>
-                    <input type="number" v-model.number="props.skewX" @input="update('skewX')" step="1">
+                    <label for="prop-skewX">X</label>
+                    <input id="prop-skewX" type="number" v-model.number="props.skewX" @input="update('skewX', false)" @change="commit" step="1">
                 </div>
                 <div class="input-group">
-                    <label>Y倾斜</label>
-                    <input type="number" v-model.number="props.skewY" @input="update('skewY')" step="1">
+                    <label for="prop-skewY">Y</label>
+                    <input id="prop-skewY" type="number" v-model.number="props.skewY" @input="update('skewY', false)" @change="commit" step="1">
                 </div>
             </div>
             <div style="margin-top:5px">
-                 <input type="range" min="-80" max="80" v-model.number="props.skewX" @input="update('skewX')" style="width:100%" title="X轴倾斜">
+                 <input type="range" min="-80" max="80" v-model.number="props.skewX" @input="update('skewX', false)" @change="commit" title="X轴倾斜" aria-label="X轴倾斜">
             </div>
         </div>
 
         <div class="prop-section" v-if="type === 'i-text' || type === 'text'">
-            <label>文字特效</label>
+            <div class="section-label">文字特效</div>
             
             <div class="prop-row">
-                <div class="input-group" style="flex:1">
-                    <label>弯曲度</label>
-                    <input type="number" v-model.number="textCurve" @input="updateTextCurve" step="1">
+                <div class="input-group span-2">
+                    <label for="prop-curve">弯曲度</label>
+                    <input id="prop-curve" type="number" v-model.number="textCurve" @input="updateTextCurve(false)" @change="commit" step="1" min="-100" max="100">
                 </div>
             </div>
             <div style="margin-top:5px; margin-bottom:10px">
-                 <input type="range" min="-100" max="100" v-model.number="textCurve" @input="updateTextCurve" style="width:100%" title="100 = 正圆">
+                 <input type="range" min="-100" max="100" v-model.number="textCurve" @input="updateTextCurve(false)" @change="commit" title="100 = 正圆" aria-label="弯曲度">
             </div>
 
             <div class="prop-row">
-                <div class="input-group" style="flex:1">
-                    <label>字间距</label>
-                    <input type="number" v-model.number="props.charSpacing" @input="update('charSpacing')" step="10">
+                <div class="input-group span-2">
+                    <label for="prop-spacing">字间距</label>
+                    <input id="prop-spacing" type="number" v-model.number="props.charSpacing" @input="update('charSpacing', false)" @change="commit" step="10">
                 </div>
             </div>
             <div style="margin-top:5px">
-                 <input type="range" min="-50" max="800" step="10" v-model.number="props.charSpacing" @input="update('charSpacing')" style="width:100%">
+                 <input type="range" min="-50" max="800" step="10" v-model.number="props.charSpacing" @input="update('charSpacing', false)" @change="commit" aria-label="字间距">
             </div>
 
-            <div class="sub-label" style="margin-top:15px; margin-bottom:8px; border-top:1px dashed #444; padding-top:10px;">
+            <div class="sub-label">
                 独立字符填色 ({{ textColors.length }}字)
             </div>
             <div class="char-color-grid">
                 <div v-for="(item, i) in textColors" :key="i" class="char-color-item">
                     <span class="char-preview">{{ item.char }}</span>
                     <div class="color-wrapper" :style="{ backgroundColor: item.color }">
-                        <input type="color" :value="item.color" @input="(e) => updateCharColor(item, e.target.value)">
+                        <input type="color" :value="item.color" :aria-label="`字符 ${item.char} 颜色`" @input="(e) => updateCharColor(item, e.target.value, false)" @change="commit">
                     </div>
                 </div>
             </div>
-            <button class="btn-small" @click="applyRainbowColors" style="margin-top:10px; width:100%">
+            <button class="btn-small" @click="applyRainbowColors">
                 <i class="fas fa-palette"></i> 一键随机配色
             </button>
         </div>
 
         <div class="prop-section" v-if="type !== 'image'">
-            <label>整体颜色 (覆盖所有)</label>
+            <div class="section-label">整体颜色（同色批量替换）</div>
             <div class="palette-grid">
                 <div 
                     v-for="(hex, i) in vectorColors" 
@@ -107,14 +107,14 @@
                     :style="{ backgroundColor: hex }"
                     :title="hex"
                 >
-                    <input type="color" :value="hex" @input="(e) => updateVectorColor(hex, e.target.value)">
+                    <input type="color" :value="hex" :aria-label="`替换颜色 ${hex}`" @change="(e) => updateVectorColor(hex, e.target.value)">
                 </div>
             </div>
-            <div v-if="vectorColors.length === 0" style="font-size:12px; color:#666">无可见颜色</div>
+            <div v-if="vectorColors.length === 0" class="empty-hint">无可见颜色</div>
         </div>
 
         <div class="prop-section" v-if="type === 'image'">
-            <label>智能取色</label>
+            <div class="section-label">智能取色 <span class="hint">点击色块替换</span></div>
             <div class="palette-grid">
                 <div 
                     v-for="(color, i) in imagePalette" 
@@ -125,54 +125,50 @@
                     <input 
                         type="color" 
                         :value="activeColorMap[color] || (toHex(color) ? '#' + toHex(color) : '#000000')"
-                        @input="(e) => applyColorReplace(color, e.target.value)"
+                        :aria-label="`替换图片颜色 ${color}`"
+                        @input="(e) => applyColorReplace(color, e.target.value, false)"
+                        @change="(e) => applyColorReplace(color, e.target.value, true)"
                     >
                 </div>
             </div>
-            <div class="prop-section" style="margin-top:10px">
-                <label>替换容差 {{ Math.round(tolerance*100) }}%</label>
-                <input type="range" min="0.01" max="0.5" step="0.01" v-model.number="tolerance">
+            <div v-if="imagePalette.length === 0" class="empty-hint">未能从图片中提取颜色</div>
+            <div class="prop-section">
+                <label for="prop-tol">替换容差 {{ Math.round(tolerance*100) }}%</label>
+                <input id="prop-tol" type="range" min="0.01" max="0.5" step="0.01" v-model.number="tolerance">
             </div>
         </div>
     </div>
     
     <div class="panel-content" v-else>
         <div class="prop-section">
-            <label>画布背景亮度 ({{ Math.round(bgLevel/2.55) }}%)</label>
-            <input 
-                type="range" 
-                min="0" 
-                max="255" 
-                v-model.number="bgLevel" 
-                @input="updateCanvasBg"
-                style="width: 100%; cursor: pointer; accent-color: var(--accent);"
-            >
-            <div style="display:flex; justify-content:space-between; margin-top:5px; font-size:12px; color:#666;">
-                <span @click="bgLevel=0; updateCanvasBg()" style="cursor:pointer">黑</span>
-                <span @click="bgLevel=128; updateCanvasBg()" style="cursor:pointer">灰</span>
-                <span @click="bgLevel=240; updateCanvasBg()" style="cursor:pointer">护眼</span>
-                <span @click="bgLevel=255; updateCanvasBg()" style="cursor:pointer">白</span>
+            <label for="prop-bg">画布背景亮度 ({{ Math.round(bgLevel/2.55) }}%)</label>
+            <input id="prop-bg" type="range" min="0" max="255" v-model.number="bgLevel" @input="updateCanvasBg">
+            <div class="bg-presets">
+                <button v-for="p in BG_PRESETS" :key="p.v" :class="{ active: bgLevel === p.v }" @click="bgLevel = p.v; updateCanvasBg()">
+                    <span class="swatch" :style="{ background: `rgb(${p.v},${p.v},${p.v})` }"></span>{{ p.name }}
+                </button>
             </div>
         </div>
-        
-        <div style="margin-top: 30px; text-align: center; color: #555; font-size: 13px;">
-            <i class="fas fa-mouse-pointer" style="font-size: 24px; margin-bottom: 10px; opacity: 0.5;"></i><br>
-            请选择画布上的元素<br>以编辑属性
+
+        <div class="empty-state">
+            <i class="fas fa-mouse-pointer" aria-hidden="true"></i>
+            <p>选择画布上的元素<br>即可编辑属性</p>
+            <p class="shortcuts">Ctrl+Z 撤销 · Ctrl+Y 重做 · Delete 删除</p>
         </div>
     </div>
 
-    <div class="prop-section" style="border-top:1px solid #333; margin-top: auto; padding-top:15px">
-        <label>智能辅助</label>
+    <div class="assist-footer">
+        <div class="section-label">智能辅助</div>
         <div class="checkbox-row">
             <label><input type="checkbox" v-model="snapEnabled" @change="toggleSnap"> 智能吸附</label>
             <label><input type="checkbox" v-model="guidesVisible" @change="toggleGuides"> 显示对齐线</label>
         </div>
     </div>
-  </div>
+  </aside>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, shallowRef } from 'vue';
+import { ref, reactive, onMounted, onUnmounted, shallowRef } from 'vue';
 import { canvasManager } from '../core/CanvasManager';
 import { fabric } from 'fabric';
 
@@ -186,7 +182,8 @@ const tolerance = ref(0.15);
 // ★★★ 新增：存储图片颜色的替换状态 { 'rgb(0,0,0)': '#ff0000' } ★★★
 const activeColorMap = ref({});
 
-const bgLevel = ref(255); 
+const bgLevel = ref(255);
+const BG_PRESETS = [{ name: '黑', v: 0 }, { name: '灰', v: 128 }, { name: '护眼', v: 240 }, { name: '白', v: 255 }];
 const textCurve = ref(0);
 
 // ★★★ 新增：存储每个字符的颜色状态 ★★★
@@ -269,7 +266,10 @@ const mergeSimilarHexColors = (hexList, maxCount = 12) => {
     return result.map((item) => item.hex);
 };
 
+const commit = () => { if (canvasManager.history) canvasManager.history.save(); };
+
 const sync = () => {
+    if (!canvasManager.canvas) return;
     const obj = canvasManager.canvas.getActiveObject();
     activeObject.value = obj;
     vectorColors.value = [];
@@ -332,7 +332,9 @@ const sync = () => {
         }
 
         if(obj.type === 'image') {
-            imagePalette.value = canvasManager.extractColors(obj.getElement());
+            // 修复：应用滤镜后 getElement() 返回的是“已换色”的画布，取色会随替换漂移、
+            // 与已记录的替换映射对不上；这里始终从原图取色
+            imagePalette.value = canvasManager.extractColors(obj._originalElement || obj.getElement());
 
             // ★★★ 新增：同步当前滤镜状态到 UI ★★★
             const map = {};
@@ -359,9 +361,11 @@ const sync = () => {
     }
 };
 
-const update = (key) => {
+/** commit=false 用于拖动滑块/连续输入时实时预览，松手(@change)再记一次历史，避免撤销栈被刷满 */
+const update = (key, commit = true) => {
     const obj = activeObject.value;
     if(!obj) return;
+    if (typeof props[key] !== 'number' || Number.isNaN(props[key])) return;
 
     if(key === 'width') obj.scaleToWidth(props.width);
     else if(key === 'height') obj.scaleToHeight(props.height);
@@ -369,17 +373,18 @@ const update = (key) => {
 
     if (key === 'charSpacing' && (obj.type === 'i-text' || obj.type === 'text')) {
         if (textCurve.value !== 0) {
-            updateTextCurve();
+            updateTextCurve(commit);
             return;
         }
     }
 
+    obj.setCoords();
     canvasManager.canvas.requestRenderAll();
-    canvasManager.history.save();
+    if (commit) canvasManager.history.save();
 };
 
 // ★★★ 新增：更新单个字符颜色 ★★★
-const updateCharColor = (item, newColor) => {
+const updateCharColor = (item, newColor, commit = true) => {
     const obj = activeObject.value;
     if (!obj) return;
 
@@ -395,10 +400,10 @@ const updateCharColor = (item, newColor) => {
     obj.dirty = true;
     
     // 更新本地状态，让界面反应更灵敏
-    item.color = newColor; 
+    item.color = newColor;
 
     canvasManager.canvas.requestRenderAll();
-    canvasManager.history.save();
+    if (commit) canvasManager.history.save();
 };
 
 // ★★★ 辅助：一键随机配色 ★★★
@@ -406,15 +411,16 @@ const applyRainbowColors = () => {
     const colors = ['#F44336', '#E91E63', '#9C27B0', '#673AB7', '#3F51B5', '#2196F3', '#03A9F4', '#00BCD4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'];
     textColors.value.forEach((item, index) => {
         const randomColor = colors[index % colors.length]; // 循环取色或随机
-        updateCharColor(item, randomColor);
+        updateCharColor(item, randomColor, false);
     });
+    commit();
 };
 
-const updateTextCurve = () => {
+const updateTextCurve = (commit = true) => {
     const obj = activeObject.value;
     if (!obj || (obj.type !== 'i-text' && obj.type !== 'text')) return;
 
-    const val = textCurve.value; 
+    const val = Math.max(-100, Math.min(100, Number(textCurve.value) || 0));
     obj.curveVal = val; 
 
     obj.set({
@@ -427,7 +433,7 @@ const updateTextCurve = () => {
 
     if (val === 0) {
         canvasManager.canvas.requestRenderAll();
-        canvasManager.history.save();
+        if (commit) canvasManager.history.save();
         return;
     }
 
@@ -455,10 +461,10 @@ const updateTextCurve = () => {
     path.set({ left: -textWidth / 2, top: 0 }); 
 
     obj.set('path', path);
-    obj.setCoords(); 
-    
+    obj.setCoords();
+
     canvasManager.canvas.requestRenderAll();
-    canvasManager.history.save();
+    if (commit) canvasManager.history.save();
 };
 
 const updateVectorColor = (oldFullHex, newFullHex) => {
@@ -473,7 +479,6 @@ const updateVectorColor = (oldFullHex, newFullHex) => {
         obj.set('fill', newFullHex);
         // 清空 styles 里的 fill，让它们继承主 fill，或者遍历更新 styles
         obj.styles = {}; // 简单粗暴：重置所有单字颜色
-        setTimeout(sync, 10);
     } else {
         const isClose = (hexStr) => {
             if (!hexStr) return false;
@@ -502,104 +507,85 @@ const updateVectorColor = (oldFullHex, newFullHex) => {
 };
 
 // ★★★ 修复后的颜色替换函数：实时更新 UI + 应用滤镜 ★★★
-const applyColorReplace = (srcRgbStr, targetHex) => {
+// 拖动取色器时 input 事件非常密集，而 applyFilters 需要整图重算；用 rAF 合并到每帧最多一次
+let filterRaf = 0;
+let pendingFilter = null;
+const applyColorReplace = (srcRgbStr, targetHex, commit = true) => {
     const obj = activeObject.value;
     if(!obj || obj.type !== 'image') return;
-    
-    // 立即更新 UI 状态
-    activeColorMap.value[srcRgbStr] = targetHex;
 
+    activeColorMap.value[srcRgbStr] = targetHex;
     const srcRgb = srcRgbStr.match(/\d+/g).map(Number);
-    canvasManager.applyImageColorFilter(obj, srcRgb, targetHex, tolerance.value);
+    pendingFilter = { obj, srcRgb, targetHex };
+
+    const run = () => {
+        filterRaf = 0;
+        if (!pendingFilter) return;
+        const f = pendingFilter; pendingFilter = null;
+        canvasManager.applyImageColorFilter(f.obj, f.srcRgb, f.targetHex, tolerance.value, false);
+    };
+    if (commit) {
+        cancelAnimationFrame(filterRaf);
+        run();
+        canvasManager.history.save();
+    } else if (!filterRaf) {
+        filterRaf = requestAnimationFrame(run);
+    }
 };
 
-onMounted(() => {
-    setTimeout(() => {
-        if(canvasManager.canvas) {
-            canvasManager.canvas.on('selection:created', sync);
-            canvasManager.canvas.on('selection:updated', sync);
-            canvasManager.canvas.on('selection:cleared', sync);
-            canvasManager.canvas.on('object:modified', sync);
-            canvasManager.canvas.on('object:scaled', sync);
-        }
-    }, 200);
+// 原实现用 setTimeout(200) 等画布初始化，存在竞态；Workspace 在本组件之前挂载，这里直接绑定，并在卸载时解绑
+const SYNC_EVENTS = ['selection:created', 'selection:updated', 'selection:cleared', 'object:modified', 'object:scaled', 'history:restored'];
+let boundCanvas = null;
+const bind = () => {
+    if (!canvasManager.canvas) { requestAnimationFrame(bind); return; }
+    boundCanvas = canvasManager.canvas;
+    SYNC_EVENTS.forEach(ev => boundCanvas.on(ev, sync));
+    sync();
+};
+onMounted(bind);
+onUnmounted(() => {
+    cancelAnimationFrame(filterRaf);
+    if (boundCanvas) SYNC_EVENTS.forEach(ev => boundCanvas.off(ev, sync));
 });
 </script>
 
 <style scoped>
-.align-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 10px; }
-.align-grid button { background: #333; border: 1px solid #444; color: #ccc; padding: 6px; border-radius: 4px; cursor: pointer; transition: 0.2s; }
-.align-grid button:hover { background: #444; color: white; }
+.panel-header { margin: 0; }
+.prop-section.first { margin-top: 0; border-top: 0; padding-top: 0; }
+.span-2 { grid-column: 1 / -1; }
+.align-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.align-grid button { background: var(--bg-tool); border: 1px solid var(--border-strong); color: var(--text-sub); height: 32px; border-radius: var(--radius-sm); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.align-grid button:hover { background: var(--bg-hover); color: #fff; border-color: #5a526a; }
 
-.palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
-.palette-item { 
-    width: 28px; height: 28px; border-radius: 50%; position: relative; overflow: hidden; 
-    border: 1px solid rgba(255,255,255,0.2); cursor: pointer;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-}
-.palette-item:hover { transform: scale(1.1); border-color: white; }
-.palette-item input { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; opacity: 0; cursor: pointer; }
+.palette-item { width: 28px; height: 28px; overflow: hidden; }
+.palette-item input { top: -50%; left: -50%; width: 200%; height: 200%; }
 
-/* 字符填色网格 */
-.char-color-grid {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 6px;
-    background: #252525;
-    padding: 8px;
-    border-radius: 4px;
-}
-.char-color-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-}
-.char-preview {
-    font-size: 12px;
-    color: #888;
-    font-family: monospace;
-}
-.color-wrapper {
-    width: 20px;
-    height: 20px;
-    border-radius: 3px;
-    overflow: hidden;
-    position: relative;
-    border: 1px solid #444;
-    cursor: pointer;
-}
-.color-wrapper input {
-    position: absolute;
-    top: -50%; left: -50%;
-    width: 200%; height: 200%;
-    opacity: 0;
-    cursor: pointer;
-}
+.hint { font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+.empty-hint { font-size: var(--fs-sm); color: var(--text-muted); }
 
-.btn-small {
-    background: #333;
-    border: 1px solid #555;
-    color: #ccc;
-    font-size: 12px;
-    padding: 6px;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: 0.2s;
-}
-.btn-small:hover {
-    background: var(--accent);
-    color: white;
-    border-color: var(--accent);
-}
+.sub-label { margin: 14px 0 8px; padding-top: 10px; border-top: 1px dashed var(--border-strong); font-size: var(--fs-sm); color: var(--text-sub); font-weight: 600; }
+.char-color-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; background: var(--bg-elev); padding: 8px; border-radius: var(--radius-sm); max-height: 180px; overflow-y: auto; }
+.char-color-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.char-preview { font-size: var(--fs-sm); color: var(--text-sub); }
+.color-wrapper { width: 22px; height: 22px; border-radius: 4px; overflow: hidden; position: relative; border: 1px solid var(--border-strong); cursor: pointer; }
+.color-wrapper:focus-within { outline: 2px solid var(--primary-light); outline-offset: 1px; }
+.color-wrapper input { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; opacity: 0; cursor: pointer; }
 
-.sub-label {
-    font-size: 12px;
-    color: #aaa;
-    font-weight: 600;
-}
+.btn-small { margin-top: 10px; width: 100%; height: 32px; background: var(--bg-tool); border: 1px solid var(--border-strong); color: var(--text-sub); font-size: var(--fs-sm); border-radius: var(--radius-sm); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.btn-small:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
 
-.checkbox-row { display: flex; flex-direction: column; gap: 8px; margin-top: 5px; }
-.checkbox-row label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ccc; cursor: pointer; }
-.checkbox-row input { accent-color: var(--accent); }
+.bg-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.bg-presets button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-sub); font-size: var(--fs-xs); cursor: pointer; }
+.bg-presets button:hover { border-color: var(--border-strong); color: #fff; }
+.bg-presets button.active { border-color: var(--primary-light); color: var(--primary-light); background: var(--primary-soft); }
+.swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+
+.empty-state { margin-top: 32px; text-align: center; color: var(--text-muted); font-size: var(--fs-md); }
+.empty-state i { font-size: 26px; opacity: .6; color: var(--primary-light); }
+.empty-state p { margin: 10px 0 0; line-height: 1.7; }
+.empty-state .shortcuts { font-size: var(--fs-xs); opacity: .85; }
+
+.assist-footer { border-top: 1px solid var(--border); padding: var(--space-3) var(--space-4) var(--space-4); flex-shrink: 0; }
+.checkbox-row { display: flex; flex-direction: column; gap: 8px; }
+.checkbox-row label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--text-main); cursor: pointer; }
 </style>

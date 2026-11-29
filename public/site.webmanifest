@@ -1,0 +1,15 @@
+{
+  "name": "Graphic Pro · 在线矢量图形设计",
+  "short_name": "Graphic Pro",
+  "description": "基于 Vue 3 + Fabric.js 的在线矢量图形设计工具",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#17131f",
+  "theme_color": "#7c3aed",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

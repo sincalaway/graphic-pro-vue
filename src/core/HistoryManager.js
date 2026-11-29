@@ -14,11 +14,20 @@ export class HistoryManager {
             'lockMovementY', 
             'isGrid', // 网格标记
             'excludeFromExport',
-            'filterId'
+            'filterId',
+            'curveVal' // 文字弯曲度（自定义属性），否则撤销后弯曲滑块状态丢失
         ];
         
         // 初始化当前状态
         this.currentState = JSON.stringify(this.canvas.toJSON(this.saveProps));
+    }
+
+    /** 批量操作期间只记录一次历史（例如多选删除时逐个 remove 会触发多次 object:removed） */
+    batch(fn) {
+        const prev = this.locked;
+        this.locked = true;
+        try { fn(); } finally { this.locked = prev; }
+        this.save();
     }
 
     save() {
@@ -36,9 +45,7 @@ export class HistoryManager {
         this.undoStack.push(this.currentState);
         this.currentState = newState;
         this.redoStack = []; // 新操作清空重做栈
-        
-        // 调试用
-        // console.log('History Saved. Stack:', this.undoStack.length);
+        this.canvas.fire('history:updated');
     }
 
     undo() {
@@ -73,16 +80,13 @@ export class HistoryManager {
 
     loadState(json) {
         // 使用 loadFromJSON 还原
+        // loadFromJSON 会清空画布（网格等 excludeFromExport 对象不在 JSON 中），
+        // 由 CanvasManager 监听 history:restored 负责恢复网格
         this.canvas.loadFromJSON(json, () => {
-            // 还原后需重新渲染
+            this.canvas.fire('history:restored');
             this.canvas.renderAll();
-            
-            // 重要：由于 loadFromJSON 会重新创建对象，如果网格线也在 JSON 里，
-            // 它们会被重建。如果你的网格线不需要存入历史，
-            // 可以在 saveProps 里排除它，或者在这里重新处理。
-            
             this.locked = false;
-            this.canvas.fire('history:updated'); 
+            this.canvas.fire('history:updated');
         });
     }
     
@@ -91,5 +95,6 @@ export class HistoryManager {
         this.undoStack = [];
         this.redoStack = [];
         this.currentState = JSON.stringify(this.canvas.toJSON(this.saveProps));
+        this.canvas.fire('history:updated');
     }
 }
